@@ -1,0 +1,732 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>#ASHTAG STORE</title>
+<style>
+  :root{
+    --ink:#111;
+    --paper:#fff;
+    --line:#dedede;
+    --soft:#fafafa;
+    --muted:#6f6f6f;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font-family:"Helvetica Neue", Arial, sans-serif;
+    font-size:14px;
+    line-height:1.45;
+    -webkit-font-smoothing:antialiased;
+  }
+  a{color:inherit;text-decoration:none}
+  button{font:inherit}
+
+  /* Кастомный курсор */
+  .cursor,.cursor-dot{
+    position:fixed;top:0;left:0;z-index:100;pointer-events:none;
+    opacity:0;mix-blend-mode:difference;
+  }
+  .cursor{
+    width:34px;height:34px;margin:-17px 0 0 -17px;
+    border:1.5px solid #fff;border-radius:50%;
+    display:grid;place-items:center;color:#fff;
+    font:700 10px/1 Arial;letter-spacing:1px;will-change:transform;
+    transition:opacity .3s,width .42s cubic-bezier(.16,1,.3,1),height .42s cubic-bezier(.16,1,.3,1),margin .42s cubic-bezier(.16,1,.3,1),background-color .3s;
+  }
+  .cursor-dot{
+    width:5px;height:5px;margin:-2.5px 0 0 -2.5px;
+    background:#fff;border-radius:50%;transition:opacity .25s;
+  }
+  .cursor.show,.cursor-dot.show{opacity:1}
+  .cursor.hover{width:52px;height:52px;margin:-26px 0 0 -26px;background:rgba(255,255,255,.1)}
+  .cursor.card{width:66px;height:66px;margin:-33px 0 0 -33px;background:rgba(255,255,255,.07)}
+  .cursor.hidden,.cursor-dot.hidden{opacity:0}
+  .custom-cursor,.custom-cursor *{cursor:none!important}
+  .custom-cursor input,.custom-cursor textarea{cursor:text!important}
+  @media (hover:none),(pointer:coarse){.cursor,.cursor-dot{display:none}}
+
+  .click-burst{
+    position:fixed;z-index:101;width:18px;height:18px;margin:-9px 0 0 -9px;
+    border:2px solid #fff;border-radius:50%;background:transparent;pointer-events:none;
+    mix-blend-mode:difference;
+    animation:burst 1s cubic-bezier(.16,1,.3,1) forwards;
+  }
+  @keyframes burst{
+    0%{transform:translate(0,0) scale(.3);opacity:.6;filter:blur(0)}
+    55%{opacity:.32}
+    100%{transform:translate(var(--dx,0px),var(--dy,-34px)) scale(2.8);opacity:0;filter:blur(4px)}
+  }
+
+  .grid-bg{
+    position:fixed;inset:0;z-index:0;pointer-events:none;
+    background-image:
+      linear-gradient(to right, rgba(17,17,17,.055) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(17,17,17,.055) 1px, transparent 1px);
+    background-size:64px 64px;
+    -webkit-mask-image:radial-gradient(circle at 50% 25%, #000 0%, transparent 78%);
+    mask-image:radial-gradient(circle at 50% 25%, #000 0%, transparent 78%);
+  }
+  .page{position:relative;z-index:1}
+
+  .site-header{
+    position:sticky;top:0;z-index:10;
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
+    padding:18px 5vw;
+    background:rgba(255,255,255,.93);
+    backdrop-filter:blur(10px);
+    border-bottom:1px solid var(--line);
+  }
+  .logo{font:900 18px/1 "Arial Black",Arial,sans-serif;letter-spacing:-.04em;white-space:nowrap}
+  .logo span{font-weight:400;margin-left:6px;letter-spacing:.04em}
+  .site-nav{display:flex;gap:26px}
+  .site-nav a{font:700 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:1.6px;padding-bottom:3px;border-bottom:1px solid transparent}
+  .site-nav a:hover{border-color:var(--ink)}
+  .cart-toggle{
+    background:none;border:1px solid var(--ink);padding:10px 14px;cursor:pointer;
+    font:700 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:1.6px;
+    transition:background .2s,color .2s;
+  }
+  .cart-toggle:hover{background:var(--ink);color:var(--paper)}
+
+  .hero{
+    min-height:38vh;
+    display:flex;flex-direction:column;justify-content:center;
+    padding:8vh 5vw 3vh;
+  }
+  .hero-brand{
+    font:900 clamp(64px,13vw,180px)/.9 "Arial Black",Arial,sans-serif;
+    letter-spacing:-.055em;
+  }
+
+  .catalog{padding:3vh 5vw 11vh}
+  .section-head{
+    display:flex;justify-content:space-between;
+    border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:34px;
+    font:700 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:2px;
+  }
+  .products{display:grid;grid-template-columns:repeat(3,1fr);gap:30px}
+  .product{border-bottom:1px solid var(--line);padding-bottom:26px;position:relative;cursor:pointer}
+  .product::after{
+    content:"";position:absolute;left:0;bottom:-1px;width:100%;height:2px;
+    background:var(--ink);transform:scaleX(0);transform-origin:left;
+    transition:transform .5s cubic-bezier(.2,.8,.2,1);
+  }
+  .media{
+    position:relative;aspect-ratio:4/5;
+    display:grid;place-items:center;overflow:hidden;
+    padding:16px;background:#fff;border:1px solid var(--line);
+    transition:border-color .35s,transform .45s cubic-bezier(.2,.8,.2,1),box-shadow .45s;
+  }
+  .media::after{
+    content:"СМОТРЕТЬ →";position:absolute;top:12px;right:12px;
+    background:var(--ink);color:var(--paper);
+    font:700 9px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:1.6px;
+    padding:8px 10px;pointer-events:none;
+    opacity:0;transform:translateY(-9px);
+    transition:opacity .3s,transform .4s cubic-bezier(.2,.8,.2,1);
+  }
+  .media img{
+    width:100%;height:100%;object-fit:cover;object-position:center;
+    display:block;border:1px solid var(--ink);filter:none;
+    transition:filter .45s,transform .8s cubic-bezier(.2,.8,.2,1);
+  }
+  .prod-meta{display:flex;justify-content:space-between;margin-top:14px;font:700 10px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:1.5px;color:var(--muted)}
+  .prod-title{
+    font:900 clamp(20px,2.1vw,29px)/1.04 "Arial Black",Arial,sans-serif;letter-spacing:-.03em;margin:10px 0 7px;
+    display:inline-block;max-width:100%;
+    background:linear-gradient(var(--ink),var(--ink)) 0 100%/0 2px no-repeat;
+    transition:background-size .5s cubic-bezier(.2,.8,.2,1);
+  }
+  .price{font:900 20px/1 "Arial Black",Arial,sans-serif;margin-top:15px}
+  .add{
+    width:100%;margin-top:15px;padding:14px 10px;cursor:pointer;
+    background:var(--ink);color:var(--paper);border:1px solid var(--ink);
+    font:700 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:1.8px;
+    transition:background .25s,color .25s,transform .35s cubic-bezier(.2,.8,.2,1),box-shadow .35s;
+  }
+  .add:hover{background:var(--paper);color:var(--ink)}
+  .add.done{background:var(--paper);color:var(--ink)}
+  @media (hover:hover){
+    .product:hover::after{transform:scaleX(1)}
+    .product:hover .media{
+      border-color:var(--ink);transform:translateY(-7px);
+      box-shadow:0 18px 34px rgba(0,0,0,.15);
+    }
+    .product:hover .media::after{opacity:1;transform:none}
+    .product:hover .media img{filter:contrast(1.1);transform:scale(1.06)}
+    .product:hover .prod-title{background-size:100% 2px}
+    .product:hover .add{transform:translateY(-2px);box-shadow:0 6px 0 -2px rgba(0,0,0,.18)}
+  }
+
+  .manifesto{
+    border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);
+    padding:6vh 5vw;display:grid;grid-template-columns:1fr;gap:30px;
+  }
+  .manifesto div h3{font:900 14px/1 "Arial Black",Arial,sans-serif;margin:0 0 10px}
+  .manifesto div p{margin:0;font-size:13px;color:var(--muted);max-width:280px}
+
+  .contacts{
+    border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);
+    padding:6vh 5vw;display:grid;grid-template-columns:1fr;gap:14px;
+  }
+  .contacts h3{font:900 14px/1 "Arial Black",Arial,sans-serif;margin:0}
+  .contacts a{
+    font:900 clamp(32px,7vw,84px)/1 "Arial Black",Arial,sans-serif;
+    letter-spacing:-.05em;color:var(--ink);text-decoration:none;
+    border-bottom:2px solid var(--ink);padding-bottom:6px;width:max-content;max-width:100%;
+    transition:opacity .2s;
+  }
+  .contacts a:hover{opacity:.55}
+
+  .site-footer{
+    padding:4vh 5vw;display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap;
+    font:700 10px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:2px;
+  }
+
+  .scrim{position:fixed;inset:0;background:rgba(0,0,0,.22);opacity:0;pointer-events:none;transition:opacity .3s;z-index:18}
+  .scrim.show{opacity:1;pointer-events:auto}
+  .cart{
+    position:fixed;top:0;right:0;height:100%;width:min(390px,92vw);z-index:19;
+    background:var(--paper);border-left:1px solid var(--ink);
+    transform:translateX(101%);transition:transform .35s;
+    padding:26px 24px;display:flex;flex-direction:column;
+  }
+  .cart.open{transform:none}
+  .cart-head{display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid var(--ink);padding-bottom:14px}
+  .cart-head strong{font:900 18px/1 "Arial Black",Arial,sans-serif;letter-spacing:-.02em}
+  .cart-close{background:none;border:0;cursor:pointer;font:700 20px/1 Arial}
+  .cart-items{flex:1;overflow:auto;padding-top:14px}
+  .cart-row{display:flex;justify-content:space-between;gap:14px;padding:12px 0;border-bottom:1px solid var(--line);font-size:13px}
+  .cart-empty{color:var(--muted);font-size:13px;margin-top:18px}
+  .cart-foot{border-top:2px solid var(--ink);padding-top:16px}
+  .cart-total{display:flex;justify-content:space-between;margin-bottom:14px;font:900 16px/1 "Arial Black",Arial,sans-serif}
+  .checkout{width:100%;padding:15px;background:var(--ink);color:var(--paper);border:1px solid var(--ink);cursor:pointer;font:700 11px/1 Arial;letter-spacing:2px;transition:background .2s,color .2s}
+  .checkout:hover{background:var(--paper);color:var(--ink)}
+
+  .toast{
+    position:fixed;left:50%;bottom:28px;transform:translate(-50%,18px);z-index:60;
+    background:var(--ink);color:var(--paper);padding:12px 18px;
+    font:700 10px/1 Arial;letter-spacing:1.6px;
+    opacity:0;pointer-events:none;transition:.28s;
+  }
+  .toast.show{opacity:1;transform:translate(-50%,0)}
+
+  .modal[hidden]{display:none}
+  .modal{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;padding:20px}
+  .modal-backdrop{position:absolute;inset:0;background:rgba(0,0,0,.6)}
+  .modal-box{
+    position:relative;z-index:1;background:var(--paper);border:1px solid var(--ink);
+    width:min(920px,94vw);max-height:92vh;overflow:auto;
+    display:grid;grid-template-columns:1.05fr 1fr;gap:34px;padding:28px;
+  }
+  .modal-close{position:absolute;top:8px;right:14px;z-index:2;background:none;border:0;cursor:pointer;font:700 26px/1 Arial}
+  .modal-photo{position:relative;background:#fff;border:1px solid var(--line);padding:10px;aspect-ratio:4/5;display:grid;place-items:center}
+  .modal-photo img{
+    width:100%;height:100%;object-fit:cover;object-position:center;display:block;border:1px solid var(--ink);
+    transition:opacity .3s ease,transform .42s cubic-bezier(.16,1,.3,1),filter .3s ease;
+  }
+  .modal-photo img.fading{opacity:0;transform:translateX(var(--shift,0)) scale(.96);filter:blur(3px)}
+  .modal-photo img.no-anim{transition:none!important}
+  .gallery-nav{
+    position:absolute;top:50%;transform:translateY(-50%);
+    width:42px;height:42px;padding:0 0 4px;display:grid;place-items:center;
+    background:rgba(255,255,255,.94);border:1px solid var(--ink);cursor:pointer;
+    font:400 28px/1 Arial;
+  }
+  .gallery-nav:hover{background:var(--ink);color:var(--paper)}
+  .gallery-nav.prev{left:18px}
+  .gallery-nav.next{right:18px}
+  .gallery-nav[hidden]{display:none}
+  .modal-thumbs{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+  .modal-thumbs button{padding:0;border:1px solid var(--line);background:#fff;width:56px;height:56px;cursor:pointer}
+  .modal-thumbs button.active{border:2px solid var(--ink)}
+  .modal-thumbs img{width:100%;height:100%;object-fit:cover;display:block}
+  .gallery-count{font:700 10px/1 Arial;letter-spacing:1.5px;color:var(--muted);margin-top:9px}
+  .modal-info{display:flex;flex-direction:column;justify-content:center}
+  .modal-info .prod-meta{margin-top:0}
+  .modal-info .price{margin-top:18px}
+  .modal-info .add{margin-top:18px}
+
+  #orderModal{z-index:50}
+  .order-box{display:block;width:min(540px,94vw);padding:34px 30px 30px}
+  .order-box h2{font:900 clamp(28px,5vw,42px)/1 "Arial Black",Arial,sans-serif;letter-spacing:-.04em;margin:0 0 6px}
+  .order-lead{font-size:13px;color:var(--muted);margin:0 0 24px}
+  .order-total{
+    display:flex;justify-content:space-between;gap:20px;padding:12px 0;
+    border-top:1px solid var(--ink);border-bottom:1px solid var(--ink);
+    font:700 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:1.6px;margin-bottom:22px;
+  }
+  .order-form{display:grid;gap:16px}
+  .field label{display:block;font:700 10px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:1.6px;margin-bottom:7px}
+  .field input{
+    width:100%;padding:13px 12px;background:#fff;border:1px solid var(--line);
+    font:400 14px/1 Arial;color:var(--ink);border-radius:0;
+    transition:border-color .2s,box-shadow .2s;
+  }
+  .field input::placeholder{color:#aaa}
+  .field input:focus{outline:none;border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)}
+  .order-submit{
+    width:100%;margin-top:6px;padding:15px;cursor:pointer;
+    background:var(--ink);color:var(--paper);border:1px solid var(--ink);
+    font:700 11px/1 "Helvetica Neue",Arial,sans-serif;letter-spacing:2px;
+    transition:background .2s,color .2s;
+  }
+  .order-submit:hover{background:var(--paper);color:var(--ink)}
+  .order-submit:disabled{opacity:.6;cursor:wait}
+  .telegram-link{display:block;text-align:center;text-decoration:none;margin-top:10px}
+  .order-success{display:none;text-align:center;padding:26px 0 10px}
+  .order-success .mark{
+    width:64px;height:64px;margin:0 auto 20px;border:2px solid var(--ink);
+    border-radius:50%;display:grid;place-items:center;font:900 32px/1 Arial;
+  }
+  .order-success h2{margin-bottom:10px}
+  .order-success p{font-size:13px;color:var(--muted);margin:0 0 24px}
+  #orderModal.done .order-form,#orderModal.done .order-total,#orderModal.done .order-lead{display:none}
+  #orderModal.done .order-success{display:block}
+
+  .reveal{opacity:0;transform:translateY(18px);transition:opacity .55s,transform .55s}
+  .reveal.in{opacity:1;transform:none}
+
+  @media (max-width:900px){
+    .site-nav{display:none}
+    .products{grid-template-columns:1fr;gap:34px}
+    .media{aspect-ratio:5/4}
+    .manifesto{grid-template-columns:1fr;gap:22px}
+  }
+  @media (max-width:700px){
+    .modal-box{grid-template-columns:1fr;gap:18px;padding:20px}
+    .modal-photo{aspect-ratio:1/1}
+  }
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto!important}
+    *:not(.cursor):not(.cursor-dot):not(.click-burst){transition:none!important;animation:none!important}
+    .reveal{opacity:1;transform:none}
+    .product:hover .media,.product:hover .media img,.product:hover .add{transform:none!important}
+  }
+</style>
+</head>
+<body>
+<div class="grid-bg" aria-hidden="true"></div>
+
+<div class="page">
+  <header class="site-header">
+    <a class="logo" href="#top">#ASHTAG<span>STORE</span></a>
+    <nav class="site-nav">
+      <a href="#catalog">КАТАЛОГ</a>
+      <a href="#delivery">ДОСТАВКА</a>
+      <a href="#contacts">КОНТАКТЫ</a>
+    </nav>
+    <button class="cart-toggle" id="cartToggle" type="button">КОРЗИНА / <b id="cartCount">0</b></button>
+  </header>
+
+  <main>
+    <section class="hero" id="top">
+      <div class="hero-brand">#ashtag store</div>
+    </section>
+
+    <section class="catalog" id="catalog">
+      <div class="section-head"><span>КАТАЛОГ</span><span>03 ПРЕДМЕТА</span></div>
+      <div class="products">
+
+        <article class="product reveal" data-id="watch">
+          <div class="media"><img src="watch.jpg" alt="Часы FUCK 9–5 Cartier type"></div>
+          <div class="prod-meta"><span>ЧАСЫ</span><span>01 / 03</span></div>
+          <h2 class="prod-title">FUCK 9–5</h2>
+          <div class="price">3 500 ₽</div>
+          <button class="add" type="button" data-id="watch">ДОБАВИТЬ В КОРЗИНУ +</button>
+        </article>
+
+        <article class="product reveal" data-id="sweater">
+          <div class="media"><img src="sweater.png" alt="Свитер Stone Island"></div>
+          <div class="prod-meta"><span>СВИТЕР</span><span>02 / 03</span></div>
+          <h2 class="prod-title">STONE ISLAND</h2>
+          <div class="price">8 000 ₽</div>
+          <button class="add" type="button" data-id="sweater">ДОБАВИТЬ В КОРЗИНУ +</button>
+        </article>
+
+        <article class="product reveal" data-id="scarf">
+          <div class="media"><img src="scarf-main.jpg" alt="Шарф Chrome Hearts"></div>
+          <div class="prod-meta"><span>ШАРФ</span><span>03 / 03</span></div>
+          <h2 class="prod-title">CHROME HEARTS</h2>
+          <div class="price">1 900 ₽</div>
+          <button class="add" type="button" data-id="scarf">ДОБАВИТЬ В КОРЗИНУ +</button>
+        </article>
+
+      </div>
+    </section>
+
+    <section class="contacts" id="contacts">
+      <h3>КОНТАКТЫ</h3>
+      <a href="https://t.me/ashtaggg" target="_blank" rel="noopener">@ashtaggg</a>
+    </section>
+
+    <section class="manifesto" id="about">
+      <div><h3>ПО ВСЕЙ РФ</h3><p>Отправляем в день заказа. Трек-номер приходит сразу.</p></div>
+    </section>
+  </main>
+
+  <footer class="site-footer" id="delivery">
+    <span>#ASHTAG STORE</span>
+    <span>© 2026</span>
+  </footer>
+</div>
+
+<div class="scrim" id="scrim"></div>
+<aside class="cart" id="cart" aria-label="Корзина">
+  <div class="cart-head"><strong>КОРЗИНА</strong><button class="cart-close" id="cartClose" type="button" aria-label="Закрыть">×</button></div>
+  <div class="cart-items" id="cartItems"><p class="cart-empty">Пока пусто. Добавьте что-нибудь из дропа.</p></div>
+  <div class="cart-foot">
+    <div class="cart-total"><span>ИТОГО</span><span id="cartTotal">0 ₽</span></div>
+    <button class="checkout" id="checkout" type="button">ОФОРМИТЬ ЗАКАЗ</button>
+  </div>
+</aside>
+<div class="toast" id="toast"></div>
+
+<div class="modal" id="modal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-box" role="dialog" aria-modal="true">
+    <button class="modal-close" type="button" data-close aria-label="Закрыть">×</button>
+    <div>
+      <div class="modal-photo">
+        <img id="modalImg" src="" alt="">
+        <button class="gallery-nav prev" id="galleryPrev" type="button" aria-label="Предыдущее фото">‹</button>
+        <button class="gallery-nav next" id="galleryNext" type="button" aria-label="Следующее фото">›</button>
+      </div>
+      <div class="modal-thumbs" id="modalThumbs"></div>
+      <div class="gallery-count" id="modalCount"></div>
+    </div>
+    <div class="modal-info">
+      <div class="prod-meta" id="modalMeta"></div>
+      <h2 class="prod-title" id="modalTitle"></h2>
+      <div class="price" id="modalPrice"></div>
+      <button class="add" id="modalAdd" type="button">ДОБАВИТЬ В КОРЗИНУ +</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="orderModal" hidden>
+  <div class="modal-backdrop" data-order-close></div>
+  <div class="modal-box order-box" role="dialog" aria-modal="true" aria-labelledby="orderTitle">
+    <button class="modal-close" type="button" data-order-close aria-label="Закрыть">×</button>
+    <h2 id="orderTitle">ОФОРМЛЕНИЕ ЗАКАЗА</h2>
+    <p class="order-lead">Заполните данные — мы свяжемся с вами для подтверждения.</p>
+    <div class="order-total"><span>ИТОГО К ОПЛАТЕ</span><span id="orderTotal">0 ₽</span></div>
+    <form class="order-form" id="orderForm">
+      <div class="field">
+        <label for="orderName">ФИО</label>
+        <input id="orderName" name="name" type="text" placeholder="Иван Иванович Иванов" autocomplete="name" required>
+      </div>
+      <div class="field">
+        <label for="orderPhone">НОМЕР ТЕЛЕФОНА</label>
+        <input id="orderPhone" name="phone" type="tel" placeholder="+7 (999) 000-00-00" autocomplete="tel" required>
+      </div>
+      <div class="field">
+        <label for="orderAddress">АДРЕС / СДЭК</label>
+        <input id="orderAddress" name="address" type="text" placeholder="Город, улица, дом или пункт выдачи СДЭК" autocomplete="street-address" required>
+      </div>
+      <button class="order-submit" type="submit">ОТПРАВИТЬ ЗАЯВКУ →</button>
+    </form>
+    <div class="order-success">
+      <div class="mark">✓</div>
+      <h2>ЗАЯВКА ПРИНЯТА</h2>
+      <p>Свяжемся с вами по указанному номеру в ближайшее время.</p>
+      <a class="order-submit telegram-link" id="orderTelegram" href="https://t.me/ashtaggg" target="_blank" rel="noopener">ОТКРЫТЬ TELEGRAM →</a>
+      <button class="order-submit" type="button" data-order-close>ЗАКРЫТЬ</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  var items={
+    watch:{name:'FUCK 9–5 / CARTIER TYPE',price:3500,qty:0},
+    sweater:{name:'STONE ISLAND',price:8000,qty:0},
+    scarf:{name:'CHROME HEARTS',price:1900,qty:0}
+  };
+  var countEl=document.getElementById('cartCount'),
+      listEl=document.getElementById('cartItems'),
+      totalEl=document.getElementById('cartTotal'),
+      toastEl=document.getElementById('toast'),
+      cart=document.getElementById('cart'),
+      scrim=document.getElementById('scrim'),
+      toastTimer;
+
+  function money(n){return n.toLocaleString('ru-RU').replace(/,/g,' ')+' ₽'}
+  function render(){
+    var total=0,count=0,html='';
+    Object.keys(items).forEach(function(k){
+      var it=items[k];total+=it.price*it.qty;count+=it.qty;
+      if(it.qty)html+='<div class="cart-row"><span>'+it.name+' × '+it.qty+'</span><span>'+money(it.price*it.qty)+'</span></div>';
+    });
+    countEl.textContent=count;
+    totalEl.textContent=money(total);
+    listEl.innerHTML=html||'<p class="cart-empty">Пока пусто. Добавьте что-нибудь из дропа.</p>';
+  }
+  function toast(msg){
+    toastEl.textContent=msg;toastEl.classList.add('show');
+    clearTimeout(toastTimer);toastTimer=setTimeout(function(){toastEl.classList.remove('show')},1900);
+  }
+  function openCart(open){cart.classList.toggle('open',open);scrim.classList.toggle('show',open)}
+
+  Array.prototype.forEach.call(document.querySelectorAll('.product .add'),function(btn){
+    btn.addEventListener('click',function(){
+      var id=btn.getAttribute('data-id');
+      items[id].qty++;
+      render();openCart(true);
+      var old=btn.textContent;
+      btn.textContent='ДОБАВЛЕНО ✓';btn.classList.add('done');
+      setTimeout(function(){btn.textContent=old;btn.classList.remove('done')},1300);
+    });
+  });
+  document.getElementById('cartToggle').addEventListener('click',function(){openCart(!cart.classList.contains('open'))});
+  document.getElementById('cartClose').addEventListener('click',function(){openCart(false)});
+  scrim.addEventListener('click',function(){openCart(false)});
+  document.addEventListener('keydown',function(e){if(e.key==='Escape')openCart(false)});
+
+  var TG_TOKEN='9254063190:AAHiu1NaXDQaeadBE2vdQAiVhGlyfYW9zd4',
+      TG_CHAT='906730156';
+  var orderModal=document.getElementById('orderModal'),
+      orderForm=document.getElementById('orderForm');
+  function closeOrder(){
+    orderModal.hidden=true;
+    if(document.getElementById('modal').hidden)document.body.style.overflow='';
+  }
+  function openOrder(){
+    document.getElementById('orderTotal').textContent=totalEl.textContent;
+    orderForm.reset();
+    orderModal.classList.remove('done');
+    openCart(false);
+    orderModal.hidden=false;
+    document.body.style.overflow='hidden';
+    setTimeout(function(){document.getElementById('orderName').focus()},50);
+  }
+  document.getElementById('checkout').addEventListener('click',function(){
+    if(countEl.textContent==='0'){toast('КОРЗИНА ПУСТА');return}
+    openOrder();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-order-close]'),function(el){
+    el.addEventListener('click',closeOrder);
+  });
+  orderForm.addEventListener('submit',function(e){
+    e.preventDefault();
+    if(!orderForm.reportValidity())return;
+
+    var lines=['НОВАЯ ЗАЯВКА #ASHTAG STORE',
+      'ФИО: '+document.getElementById('orderName').value.trim(),
+      'ТЕЛЕФОН: '+document.getElementById('orderPhone').value.trim(),
+      'АДРЕС / СДЭК: '+document.getElementById('orderAddress').value.trim(),
+      '', 'ЗАКАЗ:'];
+    Object.keys(items).forEach(function(k){
+      var it=items[k];
+      if(it.qty)lines.push('• '+it.name+' × '+it.qty+' — '+money(it.price*it.qty));
+    });
+    lines.push('', 'ИТОГО: '+totalEl.textContent);
+    var text=lines.join('\n'),
+        tg='https://t.me/ashtaggg?text='+encodeURIComponent(text),
+        btn=orderForm.querySelector('.order-submit'),
+        oldLabel=btn.textContent;
+    document.getElementById('orderTelegram').href=tg;
+    btn.disabled=true;btn.textContent='ОТПРАВЛЯЕМ...';
+
+    fetch('https://api.telegram.org/bot'+TG_TOKEN+'/sendMessage',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({chat_id:TG_CHAT,text:text})
+    }).then(function(r){return r.json()}).then(function(data){
+      btn.disabled=false;btn.textContent=oldLabel;
+      if(!data.ok)throw new Error(data.description||'Ошибка Telegram');
+      Object.keys(items).forEach(function(k){items[k].qty=0});
+      render();
+      orderModal.classList.add('done');
+    }).catch(function(err){
+      btn.disabled=false;btn.textContent=oldLabel;
+      toast('ОШИБКА ОТПРАВКИ — ОТКРОЙТЕ TELEGRAM');
+    });
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&!orderModal.hidden)closeOrder();
+  });
+
+  if('IntersectionObserver' in window){
+    var io=new IntersectionObserver(function(entries){
+      entries.forEach(function(e){if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}})
+    },{threshold:.12});
+    Array.prototype.forEach.call(document.querySelectorAll('.reveal'),function(el){io.observe(el)});
+  }else{
+    Array.prototype.forEach.call(document.querySelectorAll('.reveal'),function(el){el.classList.add('in')});
+  }
+
+  var gallery={
+    watch:['watch.jpg','watch-2.jpg','watch-3.jpg','watch-4.jpg'],
+    sweater:['sweater.png','sweater-2.jpg','sweater-3.jpg','sweater-4.jpg'],
+    scarf:['scarf-main.jpg','photo_2025-12-20_19-51-22.jpg','scarf-2.jpg']
+  };
+  var modal=document.getElementById('modal'),
+      modalImg=document.getElementById('modalImg'),
+      modalTitle=document.getElementById('modalTitle'),
+      modalMeta=document.getElementById('modalMeta'),
+      modalPrice=document.getElementById('modalPrice'),
+      modalThumbs=document.getElementById('modalThumbs'),
+      modalCount=document.getElementById('modalCount'),
+      modalAdd=document.getElementById('modalAdd'),
+      galleryPrev=document.getElementById('galleryPrev'),
+      galleryNext=document.getElementById('galleryNext'),
+      currentId=null,
+      currentIndex=0,
+      swapTimer,
+      swapToken=0;
+
+  function showPhoto(id,index,dir){
+    var list=gallery[id];
+    if(!list.length)return;
+    var src=list[index];
+    currentIndex=index;
+    modalImg.alt=items[id].name;
+    modalCount.textContent=(index+1)+' / '+list.length;
+    galleryPrev.hidden=galleryNext.hidden=list.length<2;
+    Array.prototype.forEach.call(modalThumbs.children,function(b,i){b.classList.toggle('active',i===index)});
+
+    var token=++swapToken;
+    clearTimeout(swapTimer);
+    if(!modalImg.getAttribute('src')||modalImg.getAttribute('src')===src||
+       matchMedia('(prefers-reduced-motion:reduce)').matches){
+      modalImg.classList.remove('fading','no-anim');
+      modalImg.src=src;
+      return;
+    }
+    modalImg.style.setProperty('--shift',dir==='prev'?'22px':'-22px');
+    modalImg.classList.add('fading');
+    swapTimer=setTimeout(function(){
+      if(token!==swapToken)return;
+      modalImg.classList.add('no-anim');
+      modalImg.style.setProperty('--shift',dir==='prev'?'-22px':'22px');
+      modalImg.src=src;
+      void modalImg.offsetWidth;
+      modalImg.classList.remove('no-anim','fading');
+    },240);
+  }
+  function closeModal(){
+    clearTimeout(swapTimer);swapToken++;
+    modalImg.classList.remove('fading','no-anim');
+    modal.hidden=true;document.body.style.overflow='';currentId=null;
+  }
+  function openModal(id){
+    currentId=id;
+    modalTitle.textContent=items[id].name;
+    modalMeta.innerHTML='<span>ТОВАР</span><span>'+id.toUpperCase()+'</span>';
+    modalPrice.textContent=money(items[id].price);
+    modalThumbs.innerHTML='';
+    gallery[id].forEach(function(src,i){
+      var b=document.createElement('button');b.type='button';
+      var im=document.createElement('img');im.src=src;im.alt='';
+      b.appendChild(im);
+      b.addEventListener('click',function(){showPhoto(id,i,i>currentIndex?'next':'prev')});
+      modalThumbs.appendChild(b);
+    });
+    modalImg.src='';
+    showPhoto(id,0);
+    modal.hidden=false;
+    document.body.style.overflow='hidden';
+  }
+  Array.prototype.forEach.call(document.querySelectorAll('.product'),function(card){
+    card.addEventListener('click',function(e){
+      if(e.target.closest('.add'))return;
+      openModal(card.getAttribute('data-id'));
+    });
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('[data-close]'),function(el){
+    el.addEventListener('click',closeModal);
+  });
+  modalAdd.addEventListener('click',function(){
+    if(!currentId)return;
+    items[currentId].qty++;
+    render();
+    closeModal();
+    openCart(true);
+  });
+  galleryPrev.addEventListener('click',function(){
+    if(!currentId)return;
+    var l=gallery[currentId];
+    showPhoto(currentId,(currentIndex-1+l.length)%l.length,'prev');
+  });
+  galleryNext.addEventListener('click',function(){
+    if(!currentId)return;
+    var l=gallery[currentId];
+    showPhoto(currentId,(currentIndex+1)%l.length,'next');
+  });
+  document.addEventListener('keydown',function(e){
+    if(e.key==='Escape'&&!modal.hidden)closeModal();
+    if(modal.hidden||!currentId)return;
+    var l=gallery[currentId];
+    if(e.key==='ArrowLeft'&&l.length>1)showPhoto(currentId,(currentIndex-1+l.length)%l.length,'prev');
+    if(e.key==='ArrowRight'&&l.length>1)showPhoto(currentId,(currentIndex+1)%l.length,'next');
+  });
+
+  /* Плавный курсор */
+  var motionX=0,motionY=0,prevX=null,prevY=null;
+  if(matchMedia('(hover:hover) and (pointer:fine)').matches){
+    document.documentElement.classList.add('custom-cursor');
+    var ring=document.createElement('div'),dot=document.createElement('div');
+    ring.className='cursor';ring.innerHTML='<span></span>';
+    dot.className='cursor-dot';
+    document.body.appendChild(ring);document.body.appendChild(dot);
+    var ringLabel=ring.querySelector('span'),tx=0,ty=0,rx=0,ry=0,started=false;
+    document.addEventListener('mousemove',function(e){
+      tx=e.clientX;ty=e.clientY;
+      if(prevX!==null){
+        motionX=motionX*.65+(tx-prevX)*.35;
+        motionY=motionY*.65+(ty-prevY)*.35;
+      }
+      prevX=tx;prevY=ty;
+      if(!started){started=true;rx=tx;ry=ty;ring.classList.add('show');dot.classList.add('show')}
+      dot.style.transform='translate3d('+tx+'px,'+ty+'px,0)';
+      var el=e.target instanceof Element?e.target:document.documentElement;
+      var card=!!el.closest('.product'),
+          clickable=!!el.closest('a,button,.product,[data-close],[data-order-close]'),
+          textField=!!el.closest('input,textarea');
+      ring.classList.toggle('hidden',textField);
+      dot.classList.toggle('hidden',textField);
+      ring.classList.toggle('card',card);
+      ring.classList.toggle('hover',clickable&&!card);
+      ringLabel.textContent=card?'→':'';
+    },{passive:true});
+    document.addEventListener('mouseleave',function(){ring.classList.remove('show');dot.classList.remove('show')});
+    document.addEventListener('mouseenter',function(){if(started){ring.classList.add('show');dot.classList.add('show')}});
+    var softScale=1,calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+    (function loop(){
+      var dx=tx-rx,dy=ty-ry;
+      if(calm){rx=tx;ry=ty;softScale=1}
+      else{
+        rx+=dx*.13;ry+=dy*.13;
+        var speed=Math.min(Math.sqrt(dx*dx+dy*dy),60);
+        softScale+=((1+Math.min(speed/260,.22))-softScale)*.14;
+      }
+      ring.style.transform='translate3d('+rx+'px,'+ry+'px,0) scale('+softScale+')';
+      requestAnimationFrame(loop);
+    })();
+  }
+
+  /* Плавная уходящая окружность в точке клика */
+  document.addEventListener('click',function(e){
+    var burst=document.createElement('div');
+    burst.className='click-burst';
+    burst.style.left=e.clientX+'px';burst.style.top=e.clientY+'px';
+    var ml=Math.sqrt(motionX*motionX+motionY*motionY);
+    burst.style.setProperty('--dx',(ml>1?motionX/ml*38:0)+'px');
+    burst.style.setProperty('--dy',(ml>1?motionY/ml*38:-38)+'px');
+    motionX=motionY=0;
+    document.body.appendChild(burst);
+    burst.addEventListener('animationend',function(){burst.remove()});
+    setTimeout(function(){burst.remove()},1250);
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>
